@@ -106,3 +106,8 @@ slhdsa-c
     └── xfips205.c      # command-line test harness
 ```
 
+## Reporting security bugs
+
+If you think you have found a security bug in slhdsa-c, please report the vulnerability through
+Github's [private vulnerability reporting](https://github.com/pq-code-package/slhdsa-c/security).
+Please do **not** create a public GitHub issue.
