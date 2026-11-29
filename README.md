@@ -34,6 +34,10 @@ slhdsa-c is work in progress. **WE DO NOT CURRENTLY RECOMMEND RELYING ON THIS LI
 PRODUCTION ENVIRONMENT OR TO PROTECT ANY SENSITIVE DATA.** Once we have the first stable version,
 this notice will be removed.
 
+## Security
+
+**Zeroization.** In compliance with [FIPS 205](https://doi.org/10.6028/NIST.FIPS.205), Section 3.1, slhdsa-c zeroizes intermediate buffers before returning from function calls. This reduces the likelihood of secret data leaking on the stack, but it does not eliminate it. For example, the C standard makes no guarantee about where a compiler allocates local structures and whether/where it makes copies of them. Also, in addition to entire structures, there may also be potentially exploitable leakage of individual values on the stack. If you need bullet-proof zeroization of the stack, you need to consider additional measures. A custom zeroization function can be provided via `SLH_CONFIG_CUSTOM_ZEROIZE`; see [slh_sys.h](slh_sys.h).
+
 
 ##  Building and Running Known Answer Tests
 
