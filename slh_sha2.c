@@ -72,6 +72,9 @@ static void sha2_256_h_msg(slh_var_t *var, uint8_t *h, const uint8_t *r,
       memcpy(h + i, buf, var->prm->m - i);
     }
   }
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(buf, sizeof(buf));
 }
 
 /* Cat 3, 5: Hmsg(R, PK.seed, PK.root, M) = */
@@ -134,6 +137,9 @@ static void sha2_512_h_msg(slh_var_t *var, uint8_t *h, const uint8_t *r,
       memcpy(h + i, buf, var->prm->m - i);
     }
   }
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(buf, sizeof(buf));
 }
 
 /* insert ARDSc. */
@@ -143,6 +149,9 @@ static void sha2_256_adrsc(sha2_256_t *sha2, const slh_var_t *var)
   uint8_t buf[22];
   adrsc_22(var, buf);
   sha2_256_update(sha2, buf, 22);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(buf, sizeof(buf));
 }
 
 static void sha2_512_adrsc(sha2_512_t *sha2, const slh_var_t *var)
@@ -150,6 +159,9 @@ static void sha2_512_adrsc(sha2_512_t *sha2, const slh_var_t *var)
   uint8_t buf[22];
   adrsc_22(var, buf);
   sha2_512_update(sha2, buf, 22);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(buf, sizeof(buf));
 }
 
 /* Cat 1, 3, 5: PRF(PK.seed, SK.seed, ADRS) = */
@@ -167,6 +179,9 @@ static void sha2_256_prf(slh_var_t *var, uint8_t *h)
   sha2_256_final_pad(&sha2);
   sha2_256_compress(sha2.s);
   memcpy(h, sha2.s, n);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(&sha2, sizeof(sha2));
 }
 
 /* Cat 1: PRFmsg(SK.prf, opt_rand, M) = */
@@ -214,6 +229,10 @@ static void sha2_256_prf_msg(slh_var_t *var, uint8_t *h,
   sha2_256_update(&sha2, pad, 64);
   sha2_256_update(&sha2, buf, 32);
   sha2_256_final_len(&sha2, h, n);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(pad, sizeof(pad));
+  slh_zeroize(buf, sizeof(buf));
 }
 
 /* Cat 3, 5: PRFmsg(SK.prf, opt_rand, M) = */
@@ -261,6 +280,10 @@ static void sha2_512_prf_msg(slh_var_t *var, uint8_t *h,
   sha2_512_update(&sha2, pad, 128);
   sha2_512_update(&sha2, buf, 64);
   sha2_512_final_len(&sha2, h, n);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(pad, sizeof(pad));
+  slh_zeroize(buf, sizeof(buf));
 }
 
 /* Cat 1: T_l(PK.seed, ADRS, M1 ) = */
@@ -422,6 +445,10 @@ static void sha2_256_chain(slh_var_t *var, uint8_t *tmp, const uint8_t *x,
 
   /* final output */
   memcpy(tmp, sp, n);
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(&sha2, sizeof(sha2));
+  slh_zeroize(sp, sizeof(sp));
 }
 
 /* Combination WOTS PRF + Chain */
