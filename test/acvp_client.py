@@ -242,6 +242,7 @@ def run_test_kat(test_type, kat, jobs, xbin="./xfips205"):
     """Run test KAT in parallel."""
     passed = 0
     failed = 0
+    skipped = 0
 
     # Run tests in parallel
     with ThreadPoolExecutor(max_workers=jobs) as executor:
@@ -250,16 +251,19 @@ def run_test_kat(test_type, kat, jobs, xbin="./xfips205"):
         for future in as_completed(futures):
             returncode, stdout, stderr = future.result()
 
-            if returncode == 0:
-                passed += 1
-                if "PASS" in stdout:
-                    print(stdout.strip())
-            else:
+            # xfips205 reports all outcomes, including failure details, on stdout.
+            if stdout:
+                print(stdout.strip())
+            if returncode != 0:
                 failed += 1
                 if stderr:
                     print(f"Error: {stderr}")
+            elif any(line.startswith("[SKIP]") for line in stdout.splitlines()):
+                skipped += 1
+            else:
+                passed += 1
 
-    return passed, failed
+    return passed, failed, skipped
 
 def main():
     parser = argparse.ArgumentParser(description="SLH-DSA ACVP test runner")
@@ -313,29 +317,27 @@ def main():
 
     total_passed = 0
     total_failed = 0
+    total_skipped = 0
 
     # Run each test type
-    passed, failed = run_test_kat('keyGen', keygen_kat, args.jobs)
-    total_passed += passed
-    total_failed += failed
-
-    passed, failed = run_test_kat('sigGen', siggen_kat, args.jobs)
-    total_passed += passed
-    total_failed += failed
-
-    passed, failed = run_test_kat('sigVer', sigver_kat, args.jobs)
-    total_passed += passed
-    total_failed += failed
+    for test_type, kat in [('keyGen', keygen_kat), ('sigGen', siggen_kat),
+                           ('sigVer', sigver_kat)]:
+        passed, failed, skipped = run_test_kat(test_type, kat, args.jobs)
+        total_passed += passed
+        total_failed += failed
+        total_skipped += skipped
 
     print(f"\n=== test summary ===")
     print(f"PASS: {total_passed}")
     print(f"FAIL: {total_failed}")
+    if total_skipped:
+        print(f"SKIP: {total_skipped}")
 
-    if total_failed == 0:
-        print("ALL GOOD!")
-        return 0
-    else:
+    if total_failed:
         return 1
+    if not total_skipped:
+        print("ALL GOOD!")
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())
