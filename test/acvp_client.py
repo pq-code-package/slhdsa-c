@@ -7,9 +7,12 @@
 import argparse
 import json
 import os
+import random
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -19,6 +22,27 @@ exec_prefix = os.environ.get("EXEC_WRAPPER", "")
 exec_prefix = exec_prefix.split(" ") if exec_prefix != "" else []
 
 # === ACVP file downloading ===
+
+def download_file(url, dest, attempts=6):
+    """Fetch url to dest, retrying transient failures with exponential backoff."""
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                dest.write_bytes(resp.read())
+            return
+        except Exception as e:
+            # Client errors other than 408 and 429 are permanent
+            permanent = (isinstance(e, urllib.error.HTTPError)
+                         and e.code < 500 and e.code not in (408, 429))
+            if permanent or attempt == attempts - 1:
+                raise
+            wait = 2**attempt + random.random()
+            if isinstance(e, urllib.error.HTTPError):
+                retry_after = e.headers.get("Retry-After", "")
+                if retry_after.isdigit():
+                    wait = max(wait, min(int(retry_after), 60))
+            print(f"Download failed ({e}); retrying in {wait:.1f}s", file=sys.stderr)
+            time.sleep(wait)
 
 def download_acvp_files(version="v1.1.0.40"):
     """Download ACVP test files for the specified version if not present."""
@@ -47,7 +71,7 @@ def download_acvp_files(version="v1.1.0.40"):
             url = f"{base_url}/{file_path}"
             print(f"Downloading {file_path}...", file=sys.stderr)
             try:
-                urllib.request.urlretrieve(url, local_file)
+                download_file(url, local_file)
                 # Verify the file is valid JSON
                 with open(local_file, 'r') as f:
                     json.load(f)
