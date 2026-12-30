@@ -59,7 +59,7 @@ The static test vectors are automatically fetched from NIST's [ACVP-Server](http
 ```console
 $ make test
 python3 test/acvp_client.py
-Using ACVP test vectors version v1.1.0.40
+Using ACVP test vectors version v1.1.0.44
 Running 1248 tests with 16 parallel jobs
 [PASS] keyGen SLH-DSA-SHA2-128s [1] slh_keygen_internal()
 ...

@@ -44,9 +44,22 @@ def download_file(url, dest, attempts=6):
             print(f"Download failed ({e}); retrying in {wait:.1f}s", file=sys.stderr)
             time.sleep(wait)
 
-def download_acvp_files(version="v1.1.0.40"):
+# Commit of each ACVP-Server release tag that we test against. We download
+# by commit rather than by tag, because ACVP-Server tags have been moved
+# after their release. Other refs are used as given.
+ACVP_TAG_COMMITS = {
+    "v1.1.0.39": "a9496ad1031556369a9d2c1f20371ff2f50783c0",
+    "v1.1.0.40": "d98cad66639bf9d0822129c4bcae7a169fcf9ca6",
+    "v1.1.0.44": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+}
+
+def acvp_ref(version):
+    """The ACVP-Server git ref to download `version` from."""
+    return ACVP_TAG_COMMITS.get(version, version)
+
+def download_acvp_files(version="v1.1.0.44"):
     """Download ACVP test files for the specified version if not present."""
-    base_url = f"https://raw.githubusercontent.com/usnistgov/ACVP-Server/{version}/gen-val/json-files"
+    base_url = f"https://raw.githubusercontent.com/usnistgov/ACVP-Server/{acvp_ref(version)}/gen-val/json-files"
 
     # Files we need to download
     files_to_download = [
@@ -60,7 +73,7 @@ def download_acvp_files(version="v1.1.0.40"):
     ]
 
     # Create directory structure
-    data_dir = Path(f"test/.acvp-data/{version}/files")
+    data_dir = Path(f"test/.acvp-data/{acvp_ref(version)}/files")
     data_dir.mkdir(parents=True, exist_ok=True)
 
     for file_path in files_to_download:
@@ -289,8 +302,8 @@ def main():
     parser = argparse.ArgumentParser(description="SLH-DSA ACVP test runner")
     parser.add_argument("--jobs", "-j", type=int, default=os.cpu_count() or 4,
                        help="Number of parallel jobs (default: auto-detect CPU cores)")
-    parser.add_argument("--version", "-v", default="v1.1.0.40",
-                       help="ACVP test vector version (default: v1.1.0.40)")
+    parser.add_argument("--version", "-v", default="v1.1.0.44",
+                       help="ACVP test vector version (default: v1.1.0.44)")
     parser.add_argument("--coverage", default="full", choices=COVERAGE.keys(),
                        help="Test coverage: all tests (full), a subset covering every "
                             "parameter set, interface, pre-hash function and "
@@ -307,7 +320,7 @@ def main():
         return 1
 
     try:
-        json_path = f"test/.acvp-data/{args.version}/files/"
+        json_path = f"test/.acvp-data/{acvp_ref(args.version)}/files/"
 
         keygen_kat = slhdsa_load_keygen(
             json_path + 'SLH-DSA-keyGen-FIPS205/prompt.json',
