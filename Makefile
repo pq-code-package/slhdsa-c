@@ -4,7 +4,9 @@
 .PHONY: test
 
 CSRC	=	$(wildcard *.c)
-OBJS	= 	$(CSRC:.c=.o)
+# assembly language files are empty for other targets, and with -DSLH_NO_ASM
+ASMSRC	=	$(wildcard *_x86_64.S)
+OBJS	= 	$(CSRC:.c=.o) $(ASMSRC:.S=.o)
 
 XTEST	?=	xfips205
 XTESTC	?=	test/xfips205.c

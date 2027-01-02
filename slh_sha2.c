@@ -9,6 +9,7 @@
 #include "plat_local.h"
 #include "sha2_api.h"
 #include "slh_adrs.h"
+#include "slh_sha2_mw.h"
 #include "slh_var.h"
 
 /* Cat 1: Hmsg(R, PK.seed, PK.root, M) = */
@@ -395,6 +396,10 @@ static void sha2_mk_var(slh_var_t *var, const uint8_t *pk, const uint8_t *sk,
   /* local ADRS buffer */
   var->adrs = &var->t_adrs;
 }
+
+#if defined(SLH_SHA2_MW)
+int slh_is_sha2(const slh_param_t *prm) { return prm->mk_var == sha2_mk_var; }
+#endif
 
 /* === Chaining function used in WOTS+ */
 /* Algorithm 5: chain(X, i, s, PK.seed, ADRS) */

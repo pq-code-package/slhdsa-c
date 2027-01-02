@@ -9,6 +9,12 @@ sources:
   sha2_256.c
   sha2_512.c
   sha2_api.h
+  sha2_x86_64.h
+  sha2_256_shani_x86_64.S
+  sha2_256_x16_avx512_x86_64.S
+  sha2_256_x8_avx2_x86_64.S
+  sha2_512_x4_avx2_x86_64.S
+  sha2_512_x8_avx512_x86_64.S
   sha3_api.c
   sha3_api.h
   sha3_f1600.c
@@ -19,9 +25,13 @@ sources:
   slh_prehash.c
   slh_prehash.h
   slh_sha2.c
+  slh_sha2_mw.c
+  slh_sha2_mw.h
   slh_shake.c
   slh_var.h
   slh_sys.h
+  slh_x86_cpu.c
+  slh_x86_cpu.h
   cbmc.h
 
 paramSets:

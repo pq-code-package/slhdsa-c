@@ -8,6 +8,7 @@
 #include <string.h>
 #include "plat_local.h"
 #include "sha2_api.h"
+#include "sha2_x86_64.h"
 
 #ifdef SLH_EXPERIMENTAL
 uint64_t sha2_256_compress_count = 0; /* instrumentation */
@@ -57,6 +58,14 @@ void sha2_256_compress(void *v)
 
 #ifdef SLH_EXPERIMENTAL
   sha2_256_compress_count++; /* instrumentation */
+#endif
+
+#if defined(SLH_X86_64_ASM)
+  if (slh_x86_cpu_features() & SLH_CPU_SHANI)
+  {
+    slh_sha2_256_compress_shani(v);
+    return;
+  }
 #endif
 
   a = sp[0] = rev8_be32(sp[0]);

@@ -4,7 +4,8 @@
 .PHONY: count
 
 CSRC	=	$(wildcard ../*.c)
-OBJS	= 	$(CSRC:.c=.o)
+ASMSRC	=	$(wildcard ../*_x86_64.S)
+OBJS	= 	$(CSRC:.c=.o) $(ASMSRC:.S=.o)
 
 XCOUNT	?=	xcount
 XCOUNTC	=	xcount.c my_dbg.c
