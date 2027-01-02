@@ -7,6 +7,7 @@
 
 #include "slh_dsa.h"
 #include "slh_adrs.h"
+#include "slh_sha2_mw.h"
 #include "slh_var.h"
 #include "slh_sys.h"
 
@@ -161,7 +162,16 @@ static void wots_pk_from_sig(slh_var_t *var, uint8_t *pk, const uint8_t *sig,
   len = get_len(prm);
   t = (1 << prm->lg_w) - 1;
   tmp_sz = 0;
-  for (i = 0; i < len; i++)
+  i = 0;
+#if defined(SLH_SHA2_MW)
+  if (slh_mw_available(prm))
+  {
+    slh_mw_wots_chains(var, tmp, sig, vm);
+    tmp_sz = len * n;
+    i = len;
+  }
+#endif
+  for (; i < len; i++)
   {
     adrs_set_chain_address(var, i);
     prm->chain(var, tmp + tmp_sz, sig + tmp_sz, vm[i], t - vm[i]);
@@ -189,6 +199,14 @@ static void xmss_node(slh_var_t *var, uint8_t *node, uint32_t i, uint32_t z)
   uint8_t *sk;
   size_t n = prm->n;
   size_t len = get_len(prm);
+
+#if defined(SLH_SHA2_MW)
+  if (slh_mw_available(prm))
+  {
+    slh_mw_xmss_node(var, node, i, z, NULL, NULL, 0);
+    return;
+  }
+#endif
 
   p = -1;
   i <<= z;
@@ -295,6 +313,44 @@ static void xmss_pk_from_sig(slh_var_t *var, uint8_t *root, uint32_t idx,
   }
 }
 
+#if defined(SLH_SHA2_MW)
+
+/* Multi-way version of ht_sign(). Each XMSS tree is computed just once; this */
+/* gives the WOTS+ signature and authentication path, and also the root. */
+
+static size_t ht_sign_mw(slh_var_t *var, uint8_t *sh, uint8_t *m,
+                         uint64_t i_tree, uint32_t i_leaf)
+{
+  const slh_param_t *prm = var->prm;
+  uint32_t j;
+  uint32_t vm[SLH_MAX_LEN];
+  size_t sx_sz = (get_len(prm) + prm->hp) * prm->n;
+
+  adrs_zero(var);
+  for (j = 0; j < prm->d; j++)
+  {
+    adrs_set_layer_address(var, j);
+    adrs_set_tree_address(var, i_tree);
+
+    /* sign m, and replace it with the root for the next layer */
+    wots_csum(vm, m, prm);
+    slh_mw_xmss_node(var, m, 0, prm->hp, sh, vm, i_leaf);
+
+    /* Declassify the XMSS root of layer j; see ht_sign(). */
+    SLH_CT_TESTING_DECLASSIFY(m, prm->n);
+
+    sh += sx_sz;
+    i_leaf = i_tree & ((1 << prm->hp) - 1);
+    i_tree >>= prm->hp;
+  }
+
+  /* FIPS 205, Section 3.1: Destruction of sensitive data. */
+  slh_zeroize(vm, sizeof(vm));
+  return sx_sz * prm->d;
+}
+
+#endif
+
 /* === Generate a hypertree signature. */
 /* Algorithm 12: ht_sign(M, SK.seed, PK.seed, idx_tree, idx_leaf ) */
 
@@ -304,6 +360,13 @@ static size_t ht_sign(slh_var_t *var, uint8_t *sh, uint8_t *m, uint64_t i_tree,
   const slh_param_t *prm = var->prm;
   uint32_t j;
   size_t sx_sz;
+
+#if defined(SLH_SHA2_MW)
+  if (slh_mw_available(prm))
+  {
+    return ht_sign_mw(var, sh, m, i_tree, i_leaf);
+  }
+#endif
 
   adrs_zero(var);
   adrs_set_tree_address(var, i_tree);
@@ -423,6 +486,15 @@ static size_t fors_sign(slh_var_t *var, uint8_t *sf, const uint8_t *md)
 
   base_2b(vi, md, prm->a, prm->k);
 
+#if defined(SLH_SHA2_MW)
+  if (slh_mw_available(prm))
+  {
+    slh_mw_fors_sign(var, sf, vi);
+    slh_zeroize(vi, sizeof(vi));
+    return n * prm->k * (1 + prm->a);
+  }
+#endif
+
   for (i = 0; i < prm->k; i++)
   {
     /* fors_SKgen() */
@@ -451,15 +523,23 @@ static void fors_pk_from_sig(slh_var_t *var, uint8_t *pk, const uint8_t *sf,
 {
   const slh_param_t *prm = var->prm;
   uint32_t i, j, idx;
-  uint32_t vi[SLH_MAX_K];
+  uint32_t vi[SLH_MAX_K] = {0};
   uint8_t root[SLH_MAX_K * SLH_MAX_N];
   uint8_t *node;
   size_t n = prm->n;
 
   base_2b(vi, md, prm->a, prm->k);
 
+  i = 0;
+#if defined(SLH_SHA2_MW)
+  if (slh_mw_available(prm))
+  {
+    slh_mw_fors_roots(var, root, sf, vi);
+    i = prm->k;
+  }
+#endif
   node = root;
-  for (i = 0; i < prm->k; i++)
+  for (; i < prm->k; i++)
   {
     adrs_set_tree_height(var, 0);
 
